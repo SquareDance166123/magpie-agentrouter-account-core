@@ -15,6 +15,7 @@ const METADATA_KEYS = new Set([
   "agentrouterBridge", "accountId", "site", "userId", "siteAuthMode",
   "accessToken", "siteCookie", "label", "checkinUsername", "checkinPassword",
 ]);
+const LEGACY_METADATA_KEYS = new Set([...METADATA_KEYS, "authMode"]);
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 /** Unknown codes, causes, and caller-provided messages are never retained. */
@@ -180,7 +181,10 @@ export function decodeAuthRecord(auth) {
   try {
     const source = dataRecord(auth, AUTH_KEYS, true);
     if (source.type !== "api") invalid();
-    const metadata = dataRecord(source.metadata, METADATA_KEYS);
+    const metadata = dataRecord(source.metadata, LEGACY_METADATA_KEYS);
+    // Magpie versions with the old select key persisted a redundant authMode answer.
+    if (metadata.authMode !== undefined && metadata.authMode !== metadata.siteAuthMode) invalid();
+    delete metadata.authMode;
     const version = metadata.agentrouterBridge;
     if (version !== 1 && version !== 2) invalid();
     const hasCheckinUsername = metadata.checkinUsername !== undefined;

@@ -175,7 +175,7 @@ function encodeInputs(inputs, includeCheckin = false) {
     site: readOwnDataValue(inputs, "site"),
     userId: readOwnDataValue(inputs, "userId"),
     modelApiKey: modelApiKeyFromInputs(inputs),
-    authMode: readOwnDataValue(inputs, "authMode"),
+    authMode: readOwnDataValue(inputs, "siteAuthMode") ?? readOwnDataValue(inputs, "authMode"),
     siteCredential: readOwnDataValue(inputs, "siteCredential"),
     ...(includeCheckin ? {
       checkinUsername: readOwnDataValue(inputs, "checkinUsername"),
@@ -204,7 +204,8 @@ function makeAuthMethod() {
       { type: "text", key: "userId", message: "Site user ID" },
       {
         type: "select",
-        key: "authMode",
+        // Magpie persists select answers beside result.metadata; this key must match the canonical record field.
+        key: "siteAuthMode",
         message: "Site credential type",
         options: [
           { label: "Access token", value: "token" },

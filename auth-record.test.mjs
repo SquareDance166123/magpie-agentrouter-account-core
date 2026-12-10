@@ -307,8 +307,20 @@ test('decoding selects exactly the metadata mode and rejects mixed nonempty cred
   assert.deepEqual(decodeAuthRecord(metaAuth({ siteCookie: ' ' })), account());
 });
 
+test('decoding migrates only a matching legacy Magpie authMode selector field', () => {
+  assert.deepEqual(decodeAuthRecord(metaAuth({ authMode: 'token' })), account());
+  const legacyCheckin = auth({ metadata: {
+    ...auth().metadata, agentrouterBridge: 2, checkinUsername: 'fixture-login-user',
+    checkinPassword: CHECKIN_PASSWORD, authMode: 'token',
+  } });
+  assert.deepEqual(decodeAuthRecord(legacyCheckin), account({
+    checkinAuth: { username: 'fixture-login-user', password: CHECKIN_PASSWORD },
+  }));
+  for (const authMode of ['cookie', 'bearer', 1, null]) invalidAuth(metaAuth({ authMode }));
+});
+
 test('decoding closes metadata to arbitrary hosts, browser cookies, and wrong credential names', () => {
-  for (const key of ['apiBase', 'baseURL', 'githubCookie', 'cookie', 'authMode', 'siteAuth', 'modelApiKey']) {
+  for (const key of ['apiBase', 'baseURL', 'githubCookie', 'cookie', 'siteAuth', 'modelApiKey']) {
     invalidAuth(metaAuth({ [key]: MARKER }));
   }
   invalidAuth(metaAuth({ [Symbol('extra')]: MARKER }));

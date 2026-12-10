@@ -105,9 +105,9 @@ test('manual API auth prompts distinguish site credentials from the model API ke
   assert.equal(method.placeholder, 'Model API key');
   assert.equal(typeof method.authorize, 'function');
   const fields = Object.fromEntries(method.prompts.map(prompt => [prompt.key, prompt]));
-  assert.deepEqual(Object.keys(fields), ['site', 'userId', 'authMode', 'siteCredential', 'modelApiKey']);
+  assert.deepEqual(Object.keys(fields), ['site', 'userId', 'siteAuthMode', 'siteCredential', 'modelApiKey']);
   assert.deepEqual(fields.site.options.map(item => item.value).sort(), ['air', 'org']);
-  assert.deepEqual(fields.authMode.options.map(item => item.value).sort(), ['cookie', 'token']);
+  assert.deepEqual(fields.siteAuthMode.options.map(item => item.value).sort(), ['cookie', 'token']);
   assert.equal(fields.siteCredential.type, 'password');
   assert.equal(fields.modelApiKey.type, 'password');
   assert.equal(fields.modelApiKey.message, 'Model API key');
@@ -118,9 +118,9 @@ test('opt-in check-in auth stores login credentials but performs no login during
   const f = fixture(); const hooks = await hooksFor(f.plugin);
   const method = hooks.auth.methods[1];
   assert.equal(method.label, 'AgentRouter account with daily check-in');
-  assert.deepEqual(method.prompts.map(prompt => prompt.key), ['site', 'userId', 'authMode', 'siteCredential', 'checkinUsername', 'checkinPassword', 'modelApiKey']);
+  assert.deepEqual(method.prompts.map(prompt => prompt.key), ['site', 'userId', 'siteAuthMode', 'siteCredential', 'checkinUsername', 'checkinPassword', 'modelApiKey']);
   const result = await method.authorize({
-    site: 'org', userId: 101, authMode: 'token', siteCredential: TOKEN_A, modelApiKey: KEY_A,
+    site: 'org', userId: 101, siteAuthMode: 'token', siteCredential: TOKEN_A, modelApiKey: KEY_A,
     checkinUsername: 'fixture-login-user', checkinPassword: 'fixture-login-password',
   });
   assert.equal(result.type, 'success');
@@ -228,6 +228,35 @@ test('check-in distinguishes typed cancellation, timeout, and HTML challenges', 
     assertClean(result);
     assert.equal(f.calls.length, 1);
   }
+});
+
+test('host select-answer metadata merges cleanly and old authMode records still load account models', async () => {
+  const f = fixture(); const hooks = await hooksFor(f.plugin);
+  const method = hooks.auth.methods[0];
+  const inputs = { site: 'org', userId: 101, siteAuthMode: 'token', siteCredential: TOKEN_A, modelApiKey: KEY_A };
+  const result = await method.authorize(inputs);
+  assert.equal(result.type, 'success');
+  const plainAnswers = Object.fromEntries(method.prompts
+    .filter(prompt => prompt.type === 'select')
+    .map(prompt => [prompt.key, inputs[prompt.key]]));
+  assert.deepEqual(plainAnswers, { site: 'org', siteAuthMode: 'token' });
+  const legacyHostRecord = {
+    type: 'api', key: result.key,
+    metadata: { ...plainAnswers, ...result.metadata, authMode: inputs.siteAuthMode },
+  };
+  const legacyLoader = await hooks.auth.loader(async () => legacyHostRecord, PROVIDER);
+  assert.equal(legacyLoader.baseURL, SITES.org + '/v1');
+  assert.equal(legacyLoader.apiKey, KEY_A);
+  assert.equal((await invoke(legacyLoader, requestFor('org', 'X'))).status, 200);
+  const hostRecord = { type: 'api', key: result.key, metadata: { ...plainAnswers, ...result.metadata } };
+  assert.deepEqual(hostRecord.metadata, result.metadata);
+  const loader = await hooks.auth.loader(async () => hostRecord, PROVIDER);
+  assert.equal(loader.baseURL, SITES.org + '/v1');
+  assert.equal(loader.apiKey, KEY_A);
+  assert.equal(siteCalls(f.calls, 'self').length, 2);
+  assert.equal(siteCalls(f.calls, 'models').length, 2);
+  assert.equal((await invoke(loader, requestFor('org', 'X'))).status, 200);
+  assert.equal(upstreamCalls(f.calls).length, 2);
 });
 
 test('authorize stores the model API key separately from site token and performs no fetch', async () => {
