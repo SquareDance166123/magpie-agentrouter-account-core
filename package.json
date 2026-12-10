@@ -1,0 +1,36 @@
+{
+  "name": "magpie-agentrouter-account-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AgentRouter dual-site Magpie Provider/Auth adapter with account-scoped models and opt-in evidence-based check-in",
+  "main": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "magpie-plugin.mjs",
+    "site-client.mjs",
+    "account-models.mjs",
+    "auth-record.mjs",
+    "checkin-evidence.mjs",
+    "README.md",
+    "CONTRACT.md",
+    "P2-CONTRACT.md",
+    "DESIGN.md",
+    "ROADMAP.md",
+    "INTEGRATION.md"
+  ],
+  "engines": {
+    "node": ">=20.18.1"
+  },
+  "scripts": {
+    "test": "node site-client.test.mjs && node account-models.test.mjs && node auth-record.test.mjs && node checkin-evidence.test.mjs && node magpie-plugin.test.mjs",
+    "test:workers": "node --test"
+  },
+  "exports": {
+    ".": "./index.mjs",
+    "./server": "./magpie-plugin.mjs",
+    "./site-client": "./site-client.mjs",
+    "./account-models": "./account-models.mjs",
+    "./auth-record": "./auth-record.mjs"
+  }
+}
